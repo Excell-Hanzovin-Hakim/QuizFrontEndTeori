@@ -13,8 +13,8 @@ datasource db {
 model Mahasiswa {
   id       String @id @default(cuid())
   nama     String
-  nim      String
-  isHadir  Boolean
+  nim      String @unique
+  isHadir  Boolean @default(false)
 
   @@map("mahasiswa")
 }

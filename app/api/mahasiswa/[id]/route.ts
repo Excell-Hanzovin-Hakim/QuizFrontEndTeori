@@ -1,90 +1,60 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 
-// GET: Get a single student by ID
+// DELETE: Hapus mahasiswa berdasarkan ID
+export async function DELETE(
+  request: Request,
+  // Di Next.js 15, params harus berupa Promise
+  { params }: { params: Promise<{ id: string }> }
+) {
+  try {
+    const { id } = await params; // Kita tunggu (await) dulu ID-nya
+
+    // Cek dulu apakah data ada (opsional, tapi bagus untuk debug)
+    const existingUser = await prisma.mahasiswa.findUnique({
+      where: { id },
+    });
+
+    if (!existingUser) {
+      return NextResponse.json(
+        { error: "Mahasiswa tidak ditemukan" },
+        { status: 404 }
+      );
+    }
+
+    // Proses Hapus
+    await prisma.mahasiswa.delete({
+      where: { id },
+    });
+
+    return NextResponse.json({ message: "Berhasil dihapus" });
+  } catch (error) {
+    console.error("Error saat menghapus:", error);
+    return NextResponse.json(
+      { error: "Gagal menghapus data dari database" },
+      { status: 500 }
+    );
+  }
+}
+
+// GET: Ambil detail 1 mahasiswa (Untuk halaman detail)
 export async function GET(
-  request: NextRequest,
+  request: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
     const { id } = await params;
+    
     const mahasiswa = await prisma.mahasiswa.findUnique({
       where: { id },
     });
 
     if (!mahasiswa) {
-      return NextResponse.json(
-        { error: "Mahasiswa not found" },
-        { status: 404 }
-      );
+      return NextResponse.json({ error: "Not found" }, { status: 404 });
     }
 
-    return NextResponse.json(mahasiswa, { status: 200 });
+    return NextResponse.json(mahasiswa);
   } catch (error) {
-    console.error("Error fetching mahasiswa:", error);
-    return NextResponse.json(
-      { error: "Failed to fetch mahasiswa" },
-      { status: 500 }
-    );
-  }
-}
-
-// PUT: Update a student
-export async function PUT(
-  request: NextRequest,
-  { params }: { params: Promise<{ id: string }> }
-) {
-  try {
-    const { id } = await params;
-    const body = await request.json();
-    const { nama, nim, isHadir } = body;
-
-    if (!nama || !nim) {
-      return NextResponse.json(
-        { error: "Nama and NIM are required" },
-        { status: 400 }
-      );
-    }
-
-    const mahasiswa = await prisma.mahasiswa.update({
-      where: { id },
-      data: {
-        nama,
-        nim,
-        isHadir: isHadir ?? false,
-      },
-    });
-
-    return NextResponse.json(mahasiswa, { status: 200 });
-  } catch (error) {
-    console.error("Error updating mahasiswa:", error);
-    return NextResponse.json(
-      { error: "Failed to update mahasiswa" },
-      { status: 500 }
-    );
-  }
-}
-
-// DELETE: Delete a student by ID
-export async function DELETE(
-  request: NextRequest,
-  { params }: { params: Promise<{ id: string }> }
-) {
-  try {
-    const { id } = await params;
-    await prisma.mahasiswa.delete({
-      where: { id },
-    });
-
-    return NextResponse.json(
-      { message: "Mahasiswa deleted successfully" },
-      { status: 200 }
-    );
-  } catch (error) {
-    console.error("Error deleting mahasiswa:", error);
-    return NextResponse.json(
-      { error: "Failed to delete mahasiswa" },
-      { status: 500 }
-    );
+    return NextResponse.json({ error: "Server Error" }, { status: 500 });
   }
 }

@@ -1,97 +1,141 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { useParams } from "next/navigation";
-import { Card, Container, Button } from "react-bootstrap";
+import { useState, useEffect } from "react";
 import Link from "next/link";
+import { Container, Card, Form, Button, Table, Alert, Spinner } from "react-bootstrap";
 
-interface Student {
+interface Mahasiswa {
   id: string;
   nama: string;
   nim: string;
   isHadir: boolean;
 }
 
-export default function StudentDetail() {
-  const params = useParams();
-  const [student, setStudent] = useState<Student | null>(null);
+export default function MahasiswaList() {
+  const [nama, setNama] = useState("");
+  const [nim, setNim] = useState("");
+  const [data, setData] = useState<Mahasiswa[]>([]);
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    const fetchStudent = async () => {
-      const id = params.id as string;
-      try {
-        const response = await fetch(`/api/mahasiswa/${id}`);
-        if (response.ok) {
-          const data = await response.json();
-          setStudent(data);
-        } else {
-          setStudent(null);
-        }
-      } catch (error) {
-        console.error("Error fetching student:", error);
-        setStudent(null);
-      } finally {
-        setLoading(false);
+  // Fungsi ambil data
+  const fetchData = async () => {
+    try {
+      const res = await fetch("/api/mahasiswa");
+      const result = await res.json();
+      if (Array.isArray(result)) {
+        setData(result);
+      } else {
+        setData([]);
       }
-    };
-
-    if (params.id) {
-      fetchStudent();
+    } catch (err) {
+      console.error("Gagal ambil data", err);
+    } finally {
+      setLoading(false);
     }
-  }, [params.id]);
+  };
 
-  if (loading) {
-    return (
-      <Container className="mt-4">
-        <Card>
-          <Card.Body>
-            <p>Loading...</p>
-          </Card.Body>
-        </Card>
-      </Container>
-    );
-  }
+  useEffect(() => {
+    fetchData();
+  }, []);
 
-  if (!student) {
-    return (
-      <Container className="mt-4">
-        <Card>
-          <Card.Body>
-            <p>Data mahasiswa tidak ditemukan.</p>
-            <Link href="/">
-              <Button variant="primary">Back</Button>
-            </Link>
-          </Card.Body>
-        </Card>
-      </Container>
-    );
-  }
+  // Fungsi Tambah Data
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!nama || !nim) return alert("Nama dan NIM wajib diisi!");
+
+    try {
+      const response = await fetch("/api/mahasiswa", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ nama, nim }),
+      });
+
+      if (response.ok) {
+        setNama("");
+        setNim("");
+        fetchData(); // Refresh tabel otomatis
+        alert("Berhasil menambahkan mahasiswa!");
+      } else {
+        alert("Gagal menyimpan data.");
+      }
+    } catch (error) {
+      console.error(error);
+    }
+  };
 
   return (
-    <Container className="mt-4">
-      <Card>
-        <Card.Header>
-          <h3>Detail Mahasiswa</h3>
-        </Card.Header>
+    <Container className="mt-5">
+      <h2 className="mb-4 fw-bold">Daftar Mahasiswa</h2>
+
+      {/* Form Tambah */}
+      <Card className="mb-4 shadow-sm">
+        <Card.Header className="bg-primary text-white">Tambah Mahasiswa Baru</Card.Header>
         <Card.Body>
-          <div className="mb-3">
-            <strong>Name:</strong> {student.nama}
-          </div>
-          <div className="mb-3">
-            <strong>NIM:</strong> {student.nim}
-          </div>
-          <div className="mb-3">
-            <strong>Status:</strong> {student.isHadir ? "Hadir" : "Tidak Hadir"}
-          </div>
-          <div className="d-flex gap-2">
-            <Link href="/">
-              <Button variant="primary">Back</Button>
-            </Link>
-            <Link href={`/mahasiswa/${student.id}/edit`}>
-              <Button variant="warning">Edit</Button>
-            </Link>
-          </div>
+          <Form onSubmit={handleSubmit}>
+            <Form.Group className="mb-3">
+              <Form.Label>Nama Lengkap</Form.Label>
+              <Form.Control 
+                type="text" 
+                placeholder="Masukkan Nama" 
+                value={nama}
+                onChange={(e) => setNama(e.target.value)}
+              />
+            </Form.Group>
+            <Form.Group className="mb-3">
+              <Form.Label>NIM</Form.Label>
+              <Form.Control 
+                type="text" 
+                placeholder="Masukkan NIM" 
+                value={nim}
+                onChange={(e) => setNim(e.target.value)}
+              />
+            </Form.Group>
+            <Button variant="success" type="submit">
+              + Simpan Data
+            </Button>
+          </Form>
+        </Card.Body>
+      </Card>
+
+      {/* Tabel Data */}
+      <Card className="shadow-sm">
+        <Card.Body>
+          {loading ? (
+            <div className="text-center p-3">
+              <Spinner animation="border" variant="primary" />
+            </div>
+          ) : data.length === 0 ? (
+            <Alert variant="info" className="text-center">Belum ada data mahasiswa.</Alert>
+          ) : (
+            <Table striped hover responsive>
+              <thead>
+                <tr>
+                  <th>Nama</th>
+                  <th>NIM</th>
+                  <th>Status</th>
+                  <th>Aksi</th>
+                </tr>
+              </thead>
+              <tbody>
+                {data.map((mhs) => (
+                  <tr key={mhs.id}>
+                    <td className="align-middle">{mhs.nama}</td>
+                    <td className="align-middle">{mhs.nim}</td>
+                    <td className="align-middle">
+                      <span className={`badge ${mhs.isHadir ? 'bg-success' : 'bg-danger'}`}>
+                        {mhs.isHadir ? "Hadir" : "Tidak Hadir"}
+                      </span>
+                    </td>
+                    <td>
+                      <Link href={`/mahasiswa/${mhs.id}`} passHref>
+                        <Button variant="outline-primary" size="sm">Lihat Detail</Button>
+                      </Link>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </Table>
+          )}
         </Card.Body>
       </Card>
     </Container>
